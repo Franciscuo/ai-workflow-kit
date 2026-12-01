@@ -142,7 +142,7 @@ Only if the team also uses OpenAI Codex. Run `python3 <KIT>/scripts/sync-codex.p
 
 ## Phase 9: Commit and report (one gate)
 
-- Policy `committed`: stage explicit paths only (`.claude/agents .claude/skills .claude/commands .claude/hooks .claude/settings.json CLAUDE.md .gitignore`), never `git add -A`. Show `git status` and `git diff --cached --stat`. STOP for approval, then commit (`chore: add AI workflow tooling`, or the repo's convention) and open a PR with `gh pr create`. Never merge.
+- Policy `committed`: stage explicit paths only (`.claude/agents .claude/skills .claude/commands .claude/hooks .claude/settings.json .claude/kit.env CLAUDE.md .gitignore`), never `git add -A`. Show `git status` and `git diff --cached --stat`. STOP for approval, then commit (`chore: add AI workflow tooling`, or the repo's convention) and open a PR with `gh pr create`. Never merge.
 - Policy `local`: nothing to commit. Show the symlink list and the exclude lines.
 
 Final report to the human, short:
@@ -152,6 +152,7 @@ Final report to the human, short:
 - commands available (`/{{PREFIX}}:ticket`, `/{{PREFIX}}:build`, `/{{PREFIX}}:review`, `/{{PREFIX}}:docs`, `/{{PREFIX}}:refresh-agents`, `/total-build`, `/worklog`),
 - verify output and anything left UNVERIFIED,
 - what the human must do: restart Claude Code so new agents load; run `/{{PREFIX}}:refresh-agents` after big merges.
+- optional next step: the discovery module (`DISCOVERY.md`) for deciding what to build before `/{{PREFIX}}:build`: wayfinder maps, grilling, prototypes, and the planner review.
 
 ## Definition of done
 

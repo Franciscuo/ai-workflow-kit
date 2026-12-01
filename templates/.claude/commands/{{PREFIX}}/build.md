@@ -25,6 +25,11 @@ The final `code-review` loop is a public cross-check, not the developer's first 
 - An issue key (`^[A-Z][A-Z0-9]+-\d+$`, or `#123` for GitHub) or an issue URL → fetch it from {{TRACKER}} (Jira: `getJiraIssue`; Linear: get issue; GitHub: `gh issue view`). Extract title, description, status and acceptance criteria. If it is closed or done, confirm before continuing.
 - Otherwise → treat it as a free-form description.
 
+**If the discovery module is installed** (`.claude/skills/kicker/SKILL.md` exists):
+- An issue with a `wayfinder-research`, `-grilling`, `-prototype` or `-task` label is a decision ticket, not build work. Stop and tell the developer to run the `kicker` skill on it.
+- A `wayfinder-map` with open children is still being decided. Stop and tell the developer to continue it with `/wayfinder <map>`.
+- A `wayfinder-map` with no open children is the input. Read every closed child's last resolution comment (as `.claude/skills/wayfinder/TRACKER.md` describes) and carry each decision, with its ticket key, into the spec's "Decisions (from map)" section. A decision there is settled; the spec does not reopen it, and an assumption that contradicts one is a finding for the spec gate.
+
 Restate the task in one short paragraph. If it is too vague to plan against, ask exactly one question and stop.
 
 ## Step 2: Preflight
@@ -60,7 +65,8 @@ Invoke the `feature-dev:feature-dev` skill with the resolved task plus this adde
 >     0. If an expert agent applies, hand it the chosen approach as a critic and fold its objections into "Cons / trade-offs" and "Risks".
 >     1. `mkdir -p` the parent of `.claude/specs/<branch>.md` (the branch contains a `/`).
 >     2. Write the spec there with the template below. It is a LOCAL planning artifact: never `git add`ed, never in a commit, never in the PR.
->     3. Present it with the spec gate prompt below and wait. Loop on change / question / regenerate by editing the file. On approval set `**Status:** approved` and go to Phase 5. On cancel, stop.
+>     3. **If `.claude/commands/{{PREFIX}}/planner.md` exists** (discovery module) and the spec's "Estimated complexity" is medium or large, or the developer asked for it, run `/{{PREFIX}}:planner .claude/specs/<branch>.md` now. Fold HAS PROBLEMS findings into the spec before the gate; put NEEDS ANSWERS questions under "Open questions"; show the verdict line at the top of the spec gate prompt. Trivial and small specs skip it; say so in one line at the gate.
+>     4. Present it with the spec gate prompt below and wait. Loop on change / question / regenerate by editing the file. On approval set `**Status:** approved` and go to Phase 5. On cancel, stop.
 > - **Phase 5 (Implementation):** SKIP the start gate. The approved spec is the plan. Run tests one file at a time: `{{TEST_ONE_FILE_CMD}}`, and check the output ends with `{{TEST_ONE_FILE_PROOF}}`.
 > - **Phase 6 (Quality review):** HONOR the gate. Dispatch the three `feature-dev:code-reviewer` agents on the local diff, plus the expert agent as a fourth when it applies. Present findings with "fix now / fix later / proceed as-is".
 > - **Phase 7 (Summary):** proceed.
@@ -78,6 +84,8 @@ Invoke the `feature-dev:feature-dev` skill with the resolved task plus this adde
 >
 > ## What we're doing
 > <1-2 paragraphs: who the user is, what outcome, why now.>
+> ## Decisions (from map)
+> <only when the input is a finished wayfinder map: one line per decision, with its ticket key. Delete otherwise.>
 > ## How we're doing it
 > <bullets: files to touch, new types/endpoints/components, data flow.>
 > ## Architecture options considered

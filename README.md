@@ -71,6 +71,20 @@ Three rules make it one system rather than a folder of prompts:
 2. Every agent and `<prefix>-*` skill carries an `x-<prefix>-meta` block (`last_verified_sha`, `watched_paths`). The build command flags when a change touches watched paths; the refresh command updates them. Agents that are never refreshed rot, and a rotten agent gives confident wrong answers.
 3. Every outward action (issue, PR, review, docs page) stops at a human gate. Hooks, not the model, enforce the worklog save.
 
+## Discovery module (optional, before building)
+
+The base kit builds things. The discovery module (`DISCOVERY.md`, `modules/discovery/`) decides **what** to build first. It contains:
+
+- `wayfinder`: a map of decision tickets in the tracker, one resolved per session. It is started by hand, and every tracker write waits for a yes.
+- `kicker`: routes a ticket by its label.
+- `ticket-shape`: how every ticket body is written.
+- `record`: where already-decided and already-measured facts live.
+- Skills adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, see `THIRD_PARTY_NOTICES.md`): `grilling`, `domain-modeling`, `research`, `prototype` (a logic TUI, or UI variants behind `?variant=`, kept in `prototypes/<ticket>/`) and `claude-handoff`.
+- Two advisory agents, `<prefix>-product` and `<prefix>-platform-expert`.
+- `/<prefix>:planner`: the two agents cross-examine medium and large specs before `/<prefix>:build`'s spec gate.
+
+Discovery files (glossary, ADRs, research notes, prototypes) go on a `discovery/<map>` branch and reach main through one reviewed PR. Install the module after the base kit with the prompt at the top of `DISCOVERY.md`.
+
 ## Install
 
 Open Claude Code in the target repo and paste the prompt from the top of `IMPLEMENT.md`. Nothing else is manual: Claude fills `kit.env` from the repo, asks one question (where the tooling should live), stops for approval at a few gates, and finishes with `verify.py` reporting `0 errors`.
