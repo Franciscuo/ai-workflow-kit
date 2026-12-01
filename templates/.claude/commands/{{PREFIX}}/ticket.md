@@ -49,7 +49,9 @@ One search across the projects for open issues with 2-3 key terms. Show near-mat
 
 **Description:** the ticket must stand on its own. If the real spec lives in a parent or sibling issue, read it and inline what this ticket needs. Other keys appear only as pointers to out-of-scope work, never as required reading.
 
-Exactly four sections, in this order:
+**If `.claude/skills/ticket-shape/SKILL.md` exists** (discovery module), it is the single source for the body: write the shape it names for this type (Bug, Story or Task) and skip the four sections below.
+
+Otherwise, exactly four sections, in this order:
 
 1. **Context:** where in the system this lives and why it matters. 2-4 sentences with real service, table and endpoint names.
 2. **Problem** (bug, support) or **Goal** (feature): the input, the wrong outcome, the log line, the count. Not "sometimes fails".

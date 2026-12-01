@@ -40,6 +40,8 @@ x-{{PREFIX}}-meta:
   notes: "<one line: what changed at the last refresh>"
 ```
 
+**Advisory agents** (`advisory: true`, `watched_paths: []`, such as the discovery module's product and platform agents) describe no code. Skip the diff and the phantom sweep for them, and report `advisory: refreshed by grilling / re-measuring, last <last_verified_at>`. In apply mode, never edit their bodies.
+
 `memory: project` is different: it gives the agent `.claude/agent-memory/<name>/MEMORY.md` for its own notes. Never use it as the source of verified facts, and never edit it.
 
 ## Human-authored regions

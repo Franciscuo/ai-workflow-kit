@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Copy the kit templates into a repo, substituting {{VARS}} from kit.env.
 
-Usage: python3 scaffold.py <kit.env> <repo root>
+Usage: python3 scaffold.py <kit.env> <repo root> [--module discovery]
 Never overwrites an existing file (prints SKIP). Re-running is safe.
+--module discovery installs modules/discovery/templates (see DISCOVERY.md) instead of the base kit.
 """
 import datetime
 import json
@@ -21,6 +22,13 @@ REQUIRED = ["PREFIX", "ORG_NAME", "REPO_SLUG", "MAIN_BRANCH", "PROTECTED_BRANCHE
             "TEST_ONE_FILE_PROOF", "TOOLING_POLICY"]
 PERSONAL = ["CLAUDE.local.md", ".claude/settings.local.json", ".claude/worklog/",
             ".claude/agent-memory/", ".claude/specs/", ".claude/worktrees/", ".claude/.total-build-*"]
+MODULE_REQUIRED = {"discovery": ["PREFIX", "ORG_NAME", "REPO_SLUG", "MAIN_BRANCH", "TRACKER", "TRACKER_KEY", "TRACKER_TEAM",
+                                 "PLATFORM", "TOOLING_POLICY"]}
+MODULE_TEAM = {"discovery": [".claude/skills/{s}/".format(s=s) for s in
+                             ("grilling", "domain-modeling", "research", "prototype", "claude-handoff",
+                              "wayfinder", "kicker", "ticket-shape", "record")]
+                            + [".claude/skills/THIRD_PARTY_NOTICES.md", ".claude/discovery.manifest"]}
+TRACKERS = ("linear", "jira", "github")
 TEAM = ["CLAUDE.md", ".claude/settings.json", ".claude/kit.env", ".claude/agents/", ".claude/hooks/",
         ".claude/commands/{p}/", ".claude/commands/total-build.md", ".claude/commands/worklog.md",
         ".claude/skills/{p}-reuse/", ".claude/skills/{p}-database/"]
@@ -66,28 +74,63 @@ def merge_hooks(dst, src):
 
 
 def main():
-    if len(sys.argv) != 3:
+    args = sys.argv[1:]
+    module = None
+    if "--module" in args:
+        i = args.index("--module")
+        module = args[i + 1] if i + 1 < len(args) else None
+        del args[i:i + 2]
+        if module not in MODULE_REQUIRED:
+            sys.exit(f"unknown module '{module}'; known: {', '.join(MODULE_REQUIRED)}")
+    if len(args) != 2:
         sys.exit(__doc__)
-    env = load_env(sys.argv[1])
-    repo = Path(sys.argv[2]).resolve()
-    empty = [k for k in REQUIRED if not env.get(k)]
+    env = load_env(args[0])
+    repo = Path(args[1]).resolve()
+    templates = KIT / "modules" / module / "templates" if module else TEMPLATES
+    empty = [k for k in (MODULE_REQUIRED[module] if module else REQUIRED) if not env.get(k)]
     if empty:
         sys.exit(f"kit.env is missing values for: {', '.join(empty)}")
     if env["TOOLING_POLICY"] not in ("committed", "local"):
         sys.exit("TOOLING_POLICY must be 'committed' or 'local'")
     if not git(repo, "rev-parse", "HEAD"):
         sys.exit(f"{repo} is not a git repository with at least one commit")
+    if module:
+        if not (repo / ".claude/kit.env").exists() or \
+                not (repo / f".claude/commands/{env['PREFIX']}/build.md").exists():
+            sys.exit("install the base kit first (IMPLEMENT.md): .claude/kit.env or the build command is missing")
+        if env["TRACKER"].lower() not in TRACKERS:
+            sys.exit(f"TRACKER must be one of {', '.join(TRACKERS)} for the discovery module, not '{env['TRACKER']}'")
+        quoted = [k for k in ("ORG_NAME", "PLATFORM") if any(q in env[k] for q in "'\"")]
+        if quoted:
+            sys.exit(f"remove quotes from {', '.join(quoted)}: they end up inside quoted YAML frontmatter")
     env["INSTALL_SHA"] = git(repo, "rev-parse", "HEAD")
     env["INSTALL_AT"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     local = env["TOOLING_POLICY"] == "local"
 
     missing = set()
-    for src in sorted(TEMPLATES.rglob("*")):
+    manifest_path = repo / f".claude/{module}.manifest" if module else None
+    manifest = set(manifest_path.read_text().split()) if manifest_path and manifest_path.exists() else set()
+    foreign = set()  # skill folders the repo already had that this module did not write
+    if module:
+        for skill in (templates / ".claude/skills").iterdir():
+            mine = f".claude/skills/{skill.name}/SKILL.md"
+            if skill.is_dir() and (repo / mine).exists() and mine not in manifest:
+                foreign.add(f".claude/skills/{skill.name}/")
+                print(f"SKIP .claude/skills/{skill.name}/ (the repo already has this skill; decide which one wins)")
+    written = []
+    for src in sorted(templates.rglob("*")):
         if not src.is_file() or src.name == ".DS_Store":
             continue
-        rel = sub(str(src.relative_to(TEMPLATES)), env, missing)
+        rel = sub(str(src.relative_to(templates)), env, missing)
+        tracker = re.match(r"(.*/)TRACKER-([a-z]+)\.md$", rel)
+        if tracker:
+            if tracker.group(2) != env["TRACKER"].lower():
+                continue  # only the adapter for this repo's tracker is installed
+            rel = tracker.group(1) + "TRACKER.md"
         if local and rel == ".claude/settings.json":
             continue  # merged into settings.local.json below
+        if any(rel.startswith(f) for f in foreign):
+            continue
         dst = repo / rel
         if dst.exists():
             print(f"SKIP {rel} (exists; merge by hand)")
@@ -101,15 +144,34 @@ def main():
         if dst.suffix == ".sh":
             dst.chmod(0o755)
         print(f"WROTE {rel}")
+        written.append(rel)
+    if module and written:
+        manifest_path.write_text("\n".join(sorted(manifest | set(written))) + "\n")
+        print(f"WROTE .claude/{module}.manifest")
 
     kit_env = repo / ".claude/kit.env"
     if not kit_env.exists():
-        shutil.copy(sys.argv[1], kit_env)
+        shutil.copy(args[0], kit_env)
         print("WROTE .claude/kit.env")
+    elif module:
+        have = load_env(kit_env)
+        lines = kit_env.read_text().splitlines()
+        filled = [k for k in MODULE_REQUIRED[module] if k in have and not have[k]]
+        if filled:  # the base install copied these keys empty from kit.env.example
+            lines = [f"{l.split('=', 1)[0].strip()}={env[l.split('=', 1)[0].strip()]}"
+                     if "=" in l and not l.lstrip().startswith("#") and l.split("=", 1)[0].strip() in filled else l
+                     for l in lines]
+            kit_env.write_text("\n".join(lines) + "\n")
+            print(f"FILL {len(filled)} empty keys in .claude/kit.env")
+        new = [f"{k}={env[k]}" for k in MODULE_REQUIRED[module] if k not in have]
+        if new:
+            append_unique(kit_env, new, f"# {module} module")
+            print(f"APPEND {len(new)} keys to .claude/kit.env")
 
     p = env["PREFIX"]
     if local:
-        added = append_unique(repo / ".git/info/exclude", PERSONAL + [t.format(p=p) for t in TEAM],
+        team = MODULE_TEAM[module] if module else TEAM
+        added = append_unique(repo / ".git/info/exclude", PERSONAL + [t.format(p=p) for t in team],
                               "# AI workflow kit (local-only policy)")
         print(f"EXCLUDE {len(added)} paths in .git/info/exclude")
     else:

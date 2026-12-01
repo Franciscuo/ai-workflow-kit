@@ -20,7 +20,7 @@ ls .claude/agents/*.md .claude/skills/{{PREFIX}}-*/SKILL.md 2>/dev/null \
   | grep -v '/{{PREFIX}}-agent-refresher\.md$'
 ```
 
-Every file in that list with an `x-{{PREFIX}}-meta` block is in scope. Agents carry it at the top level of the frontmatter; skills carry it under `metadata:`. A file without the block is reported as "needs bootstrap" and skipped. The refresher itself is always excluded; changes to it need a human PR.
+Every file in that list with an `x-{{PREFIX}}-meta` block is in scope, **except advisory agents** (`advisory: true` in the block): they describe no code, so there is nothing to diff. List them in the report as `advisory, not refreshed here (last verified <last_verified_at>)` and never change their meta block. Their bodies are refreshed by asking the developer or re-reading the docs. Agents carry it at the top level of the frontmatter; skills carry it under `metadata:`. A file without the block is reported as "needs bootstrap" and skipped. The refresher itself is always excluded; changes to it need a human PR.
 
 ## Step 0: Preflight (hard refusals)
 

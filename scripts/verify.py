@@ -57,9 +57,20 @@ def meta(fm, prefix):
         block.append(line)
     block = "\n".join(block)
     sha = re.search(r"last_verified_sha:\s*\"?([0-9a-f]{40}|[^\"\n]*)\"?", block)
-    paths = re.findall(r"^\s*-\s*['\"]?([^'\"\n]+)['\"]?\s*$",
-                       block.split("watched_paths:", 1)[1] if "watched_paths:" in block else "", re.M)
-    return {"sha": sha.group(1).strip() if sha else None, "paths": paths}
+    paths = []
+    key = re.search(r"^(\s*)watched_paths:", block, re.M)
+    if key:
+        key_indent = len(key.group(1))
+        for line in block[key.end():].splitlines()[1:]:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue  # blank lines and comments do not end the list
+            if len(line) - len(line.lstrip()) <= key_indent and not line.lstrip().startswith("-"):
+                break  # the next key at the same level ends the list
+            item = re.match(r"^\s*-\s*(['\"]?)([^'\"#\n]+?)\1\s*(#.*)?$", line)
+            if item:
+                paths.append(item.group(2).strip())
+    advisory = re.search(r"^\s*advisory:\s*true\s*(#.*)?$", block, re.M) is not None
+    return {"sha": sha.group(1).strip() if sha else None, "paths": paths, "advisory": advisory}
 
 
 def path_matches(repo, spec):
@@ -96,6 +107,32 @@ def main():
     for rel in required:
         if not (repo / rel).exists():
             err(f"missing {rel}")
+
+    # 1b. Discovery module (installed when scaffold.py --module discovery wrote its manifest)
+    manifest = claude / "discovery.manifest"
+    discovery = manifest.exists()
+    written = set(manifest.read_text().split()) if discovery else set()
+    if discovery:
+        for rel in [f".claude/agents/{p}-product.md", f".claude/agents/{p}-platform-expert.md",
+                    f".claude/commands/{p}/planner.md", ".claude/skills/wayfinder/TRACKER.md"] + \
+                   [f".claude/skills/{s}/SKILL.md" for s in ("grilling", "domain-modeling", "research", "prototype",
+                                                            "claude-handoff", "kicker", "ticket-shape", "record")]:
+            if not (repo / rel).exists():
+                err(f"discovery module: missing {rel}")
+        for extra in (claude / "skills/wayfinder").glob("TRACKER-*.md"):
+            err(f"discovery module: {extra.relative_to(repo)} left over; only TRACKER.md belongs there")
+        for s in ("grilling", "domain-modeling", "research", "prototype", "wayfinder", "claude-handoff"):
+            rel = f".claude/skills/{s}/SKILL.md"
+            f = repo / rel
+            if rel in written and f.exists() and "mattpocock/skills" not in f.read_text():
+                err(f"{rel}: the MIT attribution line to mattpocock/skills was removed; restore it")
+        if ".claude/skills/THIRD_PARTY_NOTICES.md" in written and \
+                not (claude / "skills/THIRD_PARTY_NOTICES.md").exists():
+            err("discovery module: .claude/skills/THIRD_PARTY_NOTICES.md (the MIT license text) was deleted")
+        build = claude / "commands" / p / "build.md"
+        if build.exists() and "If the discovery module is installed" not in build.read_text():
+            err(f"{build.relative_to(repo)} predates the discovery module: merge its two discovery hooks "
+                "(see DISCOVERY.md Phase 1), or the planner and kicker never run")
 
     # 2. Leftover markers and secrets
     scan = [repo / "CLAUDE.md", repo / "CLAUDE.local.md"]
@@ -140,8 +177,8 @@ def main():
         else:
             if not m["sha"] or git(repo, "cat-file", "-e", f"{m['sha']}^{{commit}}")[0] != 0:
                 err(f"{rel}: last_verified_sha '{m['sha']}' is not a commit in this repo")
-            if not m["paths"]:
-                err(f"{rel}: watched_paths is empty")
+            if not m["paths"] and not m["advisory"]:
+                err(f"{rel}: watched_paths is empty (set advisory: true for an agent with no code to watch)")
             for spec in m["paths"]:
                 if not path_matches(repo, spec):
                     err(f"{rel}: watched path '{spec}' matches no file")
@@ -177,6 +214,8 @@ def main():
 
     # 5. Cross-references
     known = set(agents) | skills
+    if not discovery:  # the base templates mention the optional module's pieces
+        known |= {f"{p}-product", f"{p}-platform-expert"}
     for f in scan:
         if not f.exists() or f.suffix != ".md":
             continue
@@ -186,9 +225,13 @@ def main():
             if tok not in known:
                 warn(f"{rel}: references '{tok}', which is not an agent or skill")
         for cmd in set(re.findall(rf"/{re.escape(p)}:([a-z-]+)", text)):
+            if not discovery and cmd == "planner":
+                continue  # optional discovery module command, named by the base build command
             if not (claude / "commands" / p / f"{cmd}.md").exists():
                 err(f"{rel}: references /{p}:{cmd}, which does not exist")
         for ref in set(re.findall(r"\.claude/(?:commands|agents|hooks)/[\w./{}-]+\.(?:md|sh)", text)):
+            if not discovery and ref == f".claude/commands/{p}/planner.md":
+                continue
             if "<" not in ref and not (repo / ref).exists():
                 err(f"{rel}: references {ref}, which does not exist")
 

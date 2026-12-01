@@ -41,7 +41,7 @@ Each gets the PR number, head SHA, repo path and the Step 4 notes, and returns i
 3. **Git history:** blame and log on the touched files. Find changes that undo a deliberate earlier fix or guard.
 4. **Past PR comments:** earlier PRs on the same files. Unresolved feedback that still applies. Include this PR's existing comments so nothing is duplicated.
 5. **Code-comment constraints:** comments near the change that impose rules ("must be called before X", "keep in sync with Y"). Check the change honors them.
-6. **Expert** (only when Step 4 found one; run as `subagent_type: {{PREFIX}}-<topic>-expert`): review against the framework's real contracts, citing the installed source for every claim.
+6. **Expert** (only when Step 4 found one; run as `subagent_type: {{PREFIX}}-<topic>-expert`): review against the framework's real contracts, citing the installed source for every claim. An agent with `advisory: true` in its meta block (an external-platform expert) has no trigger paths: use it only when the diff calls that platform's API, SDK or webhooks.
 
 ## Step 6: Confidence scoring (one Haiku agent per issue, parallel)
 
