@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.__USER__.telegram-inbox</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>__HOME__/.claude/total-build/telegram-inbox.py</string>
+    <string>--idle-exit</string>
+    <string>31536000</string>
+  </array>
+
+  <!-- voice.py shells out to ffmpeg and whisper-cli by bare name; launchd's
+       default PATH does not include homebrew. -->
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>60</integer>
+
+  <key>StandardOutPath</key>
+  <string>__HOME__/.claude/total-build/launchd.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/.claude/total-build/launchd.log</string>
+</dict>
+</plist>

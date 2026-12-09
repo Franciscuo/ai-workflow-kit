@@ -85,6 +85,10 @@ The base kit builds things. The discovery module (`DISCOVERY.md`, `modules/disco
 
 Discovery files (glossary, ADRs, research notes, prototypes) go on a `discovery/<map>` branch and reach main through one reviewed PR. Install the module after the base kit with the prompt at the top of `DISCOVERY.md`.
 
+## Telegram module (optional, per Mac)
+
+`TELEGRAM.md` and `modules/telegram/` let you drive Claude Code sessions from a phone: grill and approve by voice or text, get a ping when a turn ends, ask `status` at any time. Speech-to-text and text-to-speech run locally. It installs once per Mac into `~/.claude`, not into a repo, and **each Mac gets its own bot**, because a bot token can be read by only one poller. Install it with the prompt at the top of `TELEGRAM.md`.
+
 ## Install
 
 Open Claude Code in the target repo and paste the prompt from the top of `IMPLEMENT.md`. Nothing else is manual: Claude fills `kit.env` from the repo, asks one question (where the tooling should live), stops for approval at a few gates, and finishes with `verify.py` reporting `0 errors`.
